@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Webhook Printer</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;max-width:900px;margin:24px auto;color:#111}
+    h1{font-size:20px;margin-bottom:6px}
+    .wrap{display:flex;gap:16px}
+    .left{width:260px;border:1px solid #ddd;padding:10px;border-radius:6px;background:#fafafa}
+    .right{flex:1;border:1px solid #ddd;padding:10px;border-radius:6px;background:#fff}
+    .row{padding:6px 4px;border-bottom:1px solid #eee}
+    #log{height:60vh;overflow:auto;white-space:pre-wrap;font-family:monospace;background:#f7f7f7;padding:8px;border-radius:4px}
+    button{padding:6px 10px;border-radius:6px;border:1px solid #bbb;background:#fff;cursor:pointer}
+    .status{margin-left:8px;font-weight:600}
+  </style>
+</head>
+<body>
+  <h1>Simple Webhook Printer</h1>
+  <p>This page listens for server-sent events at <code>/events</code> and prints webhook payloads here.</p>
+
+  <div class="wrap">
+    <div class="left">
+      <div class="row"><strong>Events</strong></div>
+      <div class="row">amessage.received — Test</div>
+      <div class="row">message.sent — Test</div>
+      <div class="row">contact.created — Test</div>
+      <div class="row">contact.updated — Test</div>
+      <div class="row">message.status.update — Test</div>
+      <div class="row">contact.deleted — Test</div>
+      <div class="row">group.created — Test</div>
+      <div class="row">group.updated — Test</div>
+      <div class="row">group.deleted — Test</div>
+      <div class="row">autoreply.updated — Test</div>
+      <div class="row">autoreply.created — Test</div>
+      <div class="row">autoreply.deleted — Test</div>
+      <div class="row">Cancel</div>
+    </div>
+
+    <div class="right">
+      <div style="margin-bottom:8px">
+        <button id="clearBtn">Clear</button>
+        <button id="stopBtn">Cancel (stop)</button>
+        <span class="status" id="st">Disconnected</span>
+      </div>
+      <div id="log">Waiting for events…</div>
+    </div>
+  </div>
+
+  <script>
+    const log = document.getElementById('log');
+    const st = document.getElementById('st');
+    const clearBtn = document.getElementById('clearBtn');
+    const stopBtn = document.getElementById('stopBtn');
+
+    let es;
+    function addLine(text) {
+      const t = new Date().toISOString() + '  ' + text + '\n';
+      log.textContent = t + log.textContent;
+    }
+
+    function connect() {
+      try {
+        es = new EventSource('/events');
+        st.textContent = 'Connecting...';
+        es.onopen = () => st.textContent = 'Connected';
+        es.onerror = () => st.textContent = 'Disconnected';
+        es.onmessage = (e) => {
+          // Expect server to send JSON data for webhook events
+          try {
+            const obj = JSON.parse(e.data);
+            if (obj.kind === 'webhook' && obj.delivered) {
+              addLine('EVENT: ' + (obj.delivered.event || 'unknown') + ' → ' + JSON.stringify(obj.delivered.payload));
+            } else {
+              addLine('MSG: ' + e.data);
+            }
+          } catch (err) {
+            addLine('RAW: ' + e.data);
+          }
+        };
+      } catch (err) {
+        addLine('Could not start EventSource: ' + err.message);
+      }
+    }
+
+    clearBtn.onclick = () => log.textContent = '';
+    stopBtn.onclick = () => {
+      if (es) {
+        es.close();
+        st.textContent = 'Cancelled';
+        addLine('Listener cancelled by user');
+      }
+    };
+
+    // auto connect
+    connect();
+  </script>
+</body>
+</html>
